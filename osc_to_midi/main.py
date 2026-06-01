@@ -19,7 +19,7 @@ from .midi_output import (
     MidiPortNotFound,
     list_output_ports,
 )
-from .osc_input import OscInput
+from .osc_input import OscInput, OscPortInUse
 from .trigger import TriggerEvent, TriggerKind, TriggerLogic
 
 
@@ -64,13 +64,29 @@ def run(config: Config) -> int:
             midi.note_off()
             print(f"[OFF] nota {config.midi_note}  (valor={event.value:g})")
 
-    osc = OscInput(
-        host=config.osc_host,
-        port=config.osc_port,
-        source=config.trigger_source,
-        trigger=trigger,
-        on_event=on_event,
-    )
+    try:
+        osc = OscInput(
+            host=config.osc_host,
+            port=config.osc_port,
+            source=config.trigger_source,
+            trigger=trigger,
+            on_event=on_event,
+            debug=config.debug,
+        )
+    except OscPortInUse as exc:
+        midi.close()
+        print(
+            f"[erro] A porta OSC {exc.port} já está em uso.\n"
+            "Causas comuns:\n"
+            "  1. Já existe outra cópia desta bridge aberta — feche as outras\n"
+            "     janelas do Terminal (ou rode 'Parar.command') e tente de novo.\n"
+            f"  2. Outro programa (ex.: TouchDesigner) está escutando OSC na porta {exc.port}.\n"
+            "     Feche-o, ou use outra porta definindo OSC_MIDI_OSC_PORT.\n"
+            f"\nPara ver quem está usando a porta, rode no Terminal:\n"
+            f"     lsof -nP -iUDP:{exc.port}",
+            file=sys.stderr,
+        )
+        return 3
 
     host, port = osc.server_address
     print(f"OSC escutando em {host}:{port}  (fonte: {config.trigger_source})")

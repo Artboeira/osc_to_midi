@@ -13,11 +13,14 @@ from dataclasses import dataclass
 @dataclass
 class Config:
     # --- Entrada OSC ---------------------------------------------------------
-    # "0.0.0.0" escuta em todas as interfaces (necessário para receber o
-    # broadcast UDP que o ESP32 envia na rede). Porta 7000 = porta de destino
-    # configurada no firmware (TD_PORT).
+    # Fluxo do sinal:
+    #   ESP32 --broadcast UDP--> TouchDesigner (porta 7000)
+    #   TouchDesigner --OSC Out--> esta bridge (127.0.0.1:10000)
+    # O TouchDesigner é quem escuta a 7000 e reenvia para cá; por isso a bridge
+    # escuta a 10000 (assim os dois recebem o sinal sem brigar pela mesma porta).
+    # "0.0.0.0" escuta em todas as interfaces (inclui o localhost do TD).
     osc_host: str = "0.0.0.0"
-    osc_port: int = 7000
+    osc_port: int = 10000
 
     # --- Saída MIDI ----------------------------------------------------------
     # Substring do nome da porta MIDI de hardware alvo. Ex.: "IAC", "USB MIDI".
@@ -46,6 +49,11 @@ class Config:
 
     # Tempo mínimo (ms) entre mudanças de estado, além da histerese.
     debounce_ms: int = 50
+
+    # --- Diagnóstico ---------------------------------------------------------
+    # True imprime cada mensagem OSC recebida (endereço + valor). Útil para
+    # conferir o que o TouchDesigner está reenviando. Ative com OSC_MIDI_DEBUG=1.
+    debug: bool = False
 
     @classmethod
     def from_env(cls) -> "Config":

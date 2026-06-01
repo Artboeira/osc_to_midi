@@ -35,6 +35,12 @@ Confira estes 3 itens **antes** de instalar:
 3. **O ESP32 ligado na mesma rede Wi-Fi do Mac.**
    O sensor envia os dados pela rede; se estiverem em redes diferentes, nada chega.
 
+4. **O TouchDesigner aberto e reenviando o OSC para esta bridge.**
+   Neste setup, quem recebe o sinal do ESP32 é o TouchDesigner (porta **7000**);
+   ele reenvia para esta bridge em `127.0.0.1`, porta **10000** (via *OSC Out CHOP*).
+   Ou seja: **a bridge só recebe enquanto o TouchDesigner estiver aberto.**
+   Veja o fluxo completo na seção "Como funciona".
+
 ---
 
 ## 2. Instalação em 2 cliques (recomendado)
@@ -107,15 +113,27 @@ Anote esse nome (ou um pedaço dele) para usar no campo `PORTA_PREFERIDA` acima.
 | **macOS bloqueia o `.command`** ("desenvolvedor não identificado") | Clique com o **botão direito → Abrir → Abrir**. Só na primeira vez de cada arquivo. |
 | **A interface USB não aparece na lista** | Reconecte o cabo USB, troque de porta USB, e abra o `Iniciar.command` de novo. Confira se a interface acende/é reconhecida no app "Configuração de Áudio e MIDI". |
 | **Aparece só "Driver IAC Barramento 1"** | A interface USB não está conectada/reconhecida. Conecte-a e tente de novo (ou use o IAC mesmo, para teste). |
-| **Está rodando, mas nenhuma nota dispara** | Verifique: (1) ESP32 ligado e na **mesma rede Wi-Fi**; (2) você está chegando perto o suficiente — dispara quando a distância fica **abaixo de 15 mm**; (3) o instrumento/software está ouvindo a **mesma porta MIDI** mostrada na janela. |
+| **Está rodando, mas nenhuma nota dispara** | Verifique: (1) ESP32 ligado e na **mesma rede Wi-Fi**; (2) o **TouchDesigner aberto** e reenviando OSC para `127.0.0.1:10000`; (3) você está chegando perto o suficiente — dispara **abaixo de 15 mm**; (4) o instrumento/software está ouvindo a **mesma porta MIDI** mostrada na janela. Para ver o que está chegando, ative o **modo debug** (linha abaixo da tabela). |
+| **Quero ver se o OSC está chegando do TouchDesigner** | Rode no terminal, dentro da pasta: `OSC_MIDI_DEBUG=1 .venv/bin/python -m osc_to_midi.main`. Cada mensagem recebida aparece como `[osc] /endereço [valor]`. Se o endereço **não** for `/sensor/distance`, ajuste o nome do canal no *OSC Out CHOP* do TouchDesigner para `sensor/distance`. |
+| **Erro "A porta OSC 7000 já está em uso"** | Sobrou uma cópia da bridge aberta. Duplo-clique em **`Parar.command`** para encerrá-las e abra o `Iniciar.command` de novo. Se persistir, outro programa (ex.: TouchDesigner) está usando a porta 7000 — feche-o. |
 | **Erro na instalação mencionando `python-rtmidi`** | Sua versão de Python é muito nova. Veja "Instalação manual" abaixo e recrie usando o Python 3.12. |
 
 ---
 
 ## 5. Como funciona (referência técnica)
 
-O sensor (ESP32) envia 3 mensagens OSC pela rede, na porta **7000**, 20 vezes por
-segundo. Esta bridge usa a **distância bruta** (em milímetros):
+**Caminho do sinal nesta instalação:**
+
+```
+ESP32  --broadcast UDP (porta 7000)-->  TouchDesigner
+TouchDesigner  --OSC Out (127.0.0.1:10000)-->  esta bridge  -->  MIDI
+```
+
+O TouchDesigner é quem escuta a porta 7000 e reenvia para a bridge na porta
+**10000** (assim os dois recebem o sinal sem disputar a mesma porta UDP).
+
+O sensor (ESP32) envia 3 mensagens OSC, 20 vezes por segundo. Esta bridge usa a
+**distância bruta** (em milímetros):
 
 | Endereço OSC          | Tipo  | Range    | Uso                               |
 |-----------------------|-------|----------|-----------------------------------|
